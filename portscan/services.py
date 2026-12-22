@@ -44,5 +44,7 @@ def guess(port, banner=""):
     return COMMON.get(port, "unknown")
 
 
-def risk_note(port):
+def risk_note(port, service="unknown"):
+    if service not in ("unknown", COMMON.get(port)):
+        return ""   # the banner says that something else runs here
     return RISKY.get(port, "")
