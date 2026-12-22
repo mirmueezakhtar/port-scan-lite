@@ -21,16 +21,23 @@ def parse_ports(spec):
             continue
         if "-" in part:
             lo, hi = part.split("-", 1)
-            lo, hi = int(lo), int(hi)
+            lo, hi = _port(lo), _port(hi)
             if lo > hi:
                 lo, hi = hi, lo
             ports.update(range(lo, hi + 1))
         else:
-            ports.add(int(part))
-    bad = [p for p in ports if not 1 <= p <= 65535]
-    if bad:
-        raise ValueError(f"port out of range: {bad[0]}")
+            ports.add(_port(part))
+    if not ports:
+        raise ValueError("no ports given")
     return sorted(ports)
+
+
+def _port(text):
+    if not text.strip().isdecimal():
+        raise ValueError(f"'{text.strip()}' is not a port")
+    if not 1 <= int(text) <= 65535:
+        raise ValueError(f"port out of range: {int(text)}")
+    return int(text)
 
 
 def parse_hosts(spec, max_hosts=1024):
@@ -46,12 +53,15 @@ def parse_hosts(spec, max_hosts=1024):
                 raise ValueError(f"{part} has {net.num_addresses} addresses; limit is {max_hosts}")
             hosts.extend(str(h) for h in (net.hosts() if net.num_addresses > 2 else net))
         else:
-            hosts.append(part)
-    return hosts
+            hosts.append(part.strip("[]"))
+        if len(hosts) > max_hosts:
+            raise ValueError(f"more than {max_hosts} hosts")
+    return list(dict.fromkeys(hosts))
 
 
 def resolve(host):
     try:
-        return socket.gethostbyname(host)
-    except socket.gaierror:
+        found = [a[4][0] for a in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)]
+        return next((a for a in found if ":" not in a), found[0])   # IPv4 first
+    except (OSError, UnicodeError, IndexError):
         return None
